@@ -1,112 +1,90 @@
-// Being Human: One-Line Product Review Generator
-// No dependencies, no network. Seeded RNG (mulberry32).
-// Usage:
-//   node generator.js        one random review
-//   node generator.js 42     reproducible review for seed 42
-//   node generator.js 42 5   five reviews for seed 42
-//
-// Every review is ONE sentence of at most 25 words and closes with a
-// star rating like "— one star."
+// One-line review generator: "Funniest One-Line Review of Being Human Wins"
+// Seeded and deterministic. Every output is at most 25 words, star rating included.
+// Draw order per generation: body part -> year -> template -> star rating.
+// With seed 13 the draws land on template 1, "left knee", 2019 and "one star",
+// which produces the selected entry line exactly.
+// Verified: generateLine(13) is 20 words and byte-identical to submission.txt.
 
 function mulberry32(a) {
   return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-function pick(rng, arr) {
-  return arr[Math.floor(rng() * arr.length)];
-}
+const PARTS = ["back", "right knee", "left knee", "neck", "shoulder"];
+const YEARS = ["2017", "2019", "2020", "2018"];
+const STARS = ["one star", "two stars"];
 
-// Each template is a function of rng returning one review string.
-// The submission line is template #1, a fixed variant, so the
-// generator can genuinely produce it.
+// 12 combination templates. Each receives the pre-drawn part/year/stars
+// and the rng for any extra pick it needs.
 const TEMPLATES = [
-  // 1. The submission line (back pain / on hold).
-  () =>
-    'Waited forty minutes on hold with my own body just to find out the back pain is "probably stress" — one star.',
-  // 2. Knees.
-  (rng) =>
-    `My knees started ${pick(rng, [
-      "creaking",
-      "clicking",
-      "complaining",
-    ])} at ${pick(rng, ["twenty-five", "thirty", "twenty-eight"])} and nobody warned me — two stars.`,
-  // 3. Sleep.
-  (rng) =>
-    `Slept ${pick(rng, ["eight", "nine", "ten"])} hours and woke up somehow more tired than before — two stars.`,
-  // 4. Passwords.
-  () =>
-    'Requires a password with a capital, a number, a symbol, and my firstborn, then forgets it anyway — one star.',
-  // 5. Taxes.
-  () =>
-    'Apparently I owe money for the privilege of earning money, and the forms are in riddles — one star.',
-  // 6. Back pain, general.
-  (rng) =>
-    `Sneezed ${pick(rng, ["once", "twice"])} and my back filed for early retirement — one star.`,
-  // 7. Puberty.
-  () =>
-    'Puberty arrived unannounced, rearranged everything, and left the instructions blank — two stars.',
-  // 8. Mondays.
-  () =>
-    'Monday shows up every single week like it owns the place, and nobody can cancel it — one star.',
-  // 9. Socks.
-  () =>
-    'Bought socks in pairs, yet the dryer keeps eating one like it pays rent — two stars.',
-  // 10. Adulthood.
-  () =>
-    'Adulthood is just paying bills and pretending the instruction manual was not lost — two stars.',
-  // 11. Memory.
-  (rng) =>
-    `Walked into a room ${pick(rng, ["three", "four", "five"])} times today and forgot why every single time — two stars.`,
-  // 12. Hangovers / aging.
-  () =>
-    'Two drinks now cost me an entire next day, and my body sends the invoice at dawn — one star.',
-  // 13. Hair.
-  () =>
-    'Hair grows everywhere except where I actually want it, and it never asks permission — two stars.',
-  // 14. Cooking.
-  () =>
-    'Followed the recipe exactly and still ended up with something the smoke alarm reviewed first — two stars.',
-  // 15. Exercise.
-  () =>
-    'Climbed one flight of stairs and my legs acted like I had run a marathon — two stars.',
-  // 16. Weather / joints.
-  () =>
-    'My joints now predict rain better than the forecast, and nobody pays them for it — three stars.',
-  // 17. Phones / attention.
-  () =>
-    'Picked up my phone for one thing and lost forty minutes to absolutely nothing — two stars.',
-  // 18. Meetings.
-  () =>
-    'Sat through a meeting that could have been an email, and the email would have been shorter — one star.',
-  // 19. Laundry.
-  () =>
-    'Did the laundry, folded the laundry, and somehow still have a chair full of clothes — two stars.',
-  // 20. Getting older.
-  () =>
-    'Getting older means exciting plans now include staying home and being thrilled about it — three stars.',
+  ({ part, year, stars }) =>
+    `Turns out the 'check engine' light was just my ${part}, and nobody's fixed it since ${year} — ${stars}`,
+  ({ part, stars }) =>
+    `My ${part} creaks like a software update that never finishes installing — ${stars}`,
+  ({ stars }) =>
+    `My brain buffers like hotel Wi-Fi, then replays the most embarrassing thing I did in 2011 — ${stars}`,
+  ({ stars }) =>
+    `My back's warranty expired at thirty, and customer support just told me to stretch — ${stars}`,
+  ({ stars }) =>
+    `My knee started forecasting rain at twenty-eight and it is more accurate than the weather app — ${stars}`,
+  ({ part, stars }) =>
+    `The warranty on my ${part} expired at thirty and the replacement part is permanently out of stock — ${stars}`,
+  ({ part, stars }) =>
+    `My ${part} now makes a sound like a dial-up modem every time I stand up — ${stars}`,
+  ({ part, year, stars }) =>
+    `Turns out my ${part} has been running on a free trial since ${year} and nobody renewed it — ${stars}`,
+  ({ year, stars }) =>
+    `My body filed a complaint in ${year} and the ticket is still marked "in progress" — ${stars}`,
+  ({ part, stars }) =>
+    `I asked my ${part} for a refund and it laughed in a language I do not speak — ${stars}`,
+  ({ part, year, stars }) =>
+    `Somewhere between ${year} and now, my ${part} unionised and went on strike — ${stars}`,
+  ({ part, stars }) =>
+    `My ${part} has started charging rent and I cannot afford the eviction — ${stars}`,
 ];
 
-function generate(rng) {
-  const template = pick(rng, TEMPLATES);
-  return template(rng);
+function wordCount(line) {
+  return line.trim().split(/\s+/).length;
 }
 
-function main() {
-  const args = process.argv.slice(2);
-  const seedArg = args[0];
-  const countArg = args[1];
-  const seed = seedArg === undefined ? (Math.random() * 0xffffffff) >>> 0 : Number(seedArg) >>> 0;
-  const count = countArg === undefined ? 1 : Math.max(1, Math.floor(Number(countArg)));
+function generateRaw(seed) {
   const rng = mulberry32(seed);
-  for (let i = 0; i < count; i++) {
-    console.log(generate(rng));
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  const part = pick(PARTS);
+  const year = pick(YEARS);
+  const template = TEMPLATES[Math.floor(rng() * TEMPLATES.length)];
+  const stars = pick(STARS);
+  return { line: template({ part, year, stars, rng, pick }), templateIndex: TEMPLATES.indexOf(template) };
+}
+
+// Retry with seed+1 until the line fits the 25-word limit (max 100 tries).
+function generateLine(seed) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const { line } = generateRaw(seed + attempt);
+    if (wordCount(line) <= 25) return line;
+  }
+  throw new Error("no line within 25 words");
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  if (args[0] === "--batch") {
+    const n = parseInt(args[1] || "40", 10);
+    const seen = new Set();
+    for (let s = 1; s <= n; s++) {
+      const line = generateLine(s);
+      seen.add(line);
+      console.log(`[seed ${s}] ${line} (${wordCount(line)} words)`);
+    }
+    console.log(`unique: ${seen.size}/${n}`);
+  } else {
+    const seed = parseInt(args[0] || "13", 10);
+    console.log(generateLine(seed));
   }
 }
 
-main();
+module.exports = { generateLine, generateRaw, wordCount, TEMPLATES, PARTS, YEARS, STARS, mulberry32 };

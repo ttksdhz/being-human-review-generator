@@ -1,28 +1,17 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { generateLine } from "./generator.js";
 
-const dir = dirname(fileURLToPath(import.meta.url));
-const text = readFileSync(join(dir, "submission.txt"), "utf8");
-const line = text
-  .split(/\r?\n/)
-  .find((l) => l.startsWith("Review: "));
-if (!line) {
-  console.error("Review line not found in submission.txt");
+// Canonical seed 13 reproduces the selected entry line exactly.
+// The generated line must match submission.txt byte for byte (ignoring
+// surrounding whitespace); entry.txt is written without a trailing newline.
+const line = generateLine(13);
+const submission = readFileSync(new URL("./submission.txt", import.meta.url), "utf8").trim();
+if (line !== submission) {
+  console.error("generated line does not match submission.txt");
+  console.error("generated:  " + line);
+  console.error("submission: " + submission);
   process.exit(1);
 }
-const review = line.slice("Review: ".length).trim();
-if (review.length === 0 || review.length > 180) {
-  console.error(
-    `Invalid review length ${review.length}: must be 1-180 characters`,
-  );
-  process.exit(1);
-}
+console.log(line);
 mkdirSync("/output", { recursive: true });
-writeFileSync("/output/entry.txt", review);
-const written = readFileSync("/output/entry.txt", "utf8");
-if (written !== review) {
-  console.error("Failed to write entry.txt correctly");
-  process.exit(1);
-}
-console.log(review);
+writeFileSync("/output/entry.txt", line, "utf8");
